@@ -499,7 +499,9 @@ const XiterFirebase = {
 
   async signOutUser() {
     sessionAdminKeyHash = null;
-    await signOut(auth);
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      await signOut(auth);
+    }
   },
 
   async loginWithKey(rawKey: string, deviceId: string) {
@@ -594,20 +596,31 @@ const XiterFirebase = {
       });
     }
 
+    const blockExpired = rec.blocked && rec.blockedUntil !== null && now >= rec.blockedUntil;
     const nextDevices = alreadyDevice ? rec.usedDevices : [...rec.usedDevices, deviceId];
     const nextUids = rec.boundUids.includes(user.uid) ? rec.boundUids : [...rec.boundUids, user.uid];
     const nextOwnerUid = rec.ownerUid || user.uid;
 
+    const updatePayload: Record<string, unknown> = {
+      ownerUid: nextOwnerUid,
+      boundUids: nextUids,
+      usedDevices: nextDevices,
+      activatedAtMs: activatedAtMs,
+      expiresAtMs: expiresAtMs,
+      autoActivated: autoActivated,
+      updatedAt: serverTimestamp(),
+    };
+    if (blockExpired) {
+      updatePayload.blocked = false;
+      updatePayload.blockedAtMs = null;
+      updatePayload.blockedUntilMs = null;
+      updatePayload.blockReason = '';
+      updatePayload.blockUnit = deleteField();
+      updatePayload.blockAmount = deleteField();
+    }
+
     try {
-      await updateDoc(doc(db, 'licenses', licenseId), {
-        ownerUid: nextOwnerUid,
-        boundUids: nextUids,
-        usedDevices: nextDevices,
-        activatedAtMs: activatedAtMs,
-        expiresAtMs: expiresAtMs,
-        autoActivated: autoActivated,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(doc(db, 'licenses', licenseId), updatePayload);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
@@ -619,6 +632,14 @@ const XiterFirebase = {
     rec.activatedAt = activatedAtMs;
     rec.expiresAt = expiresAtMs;
     rec.autoActivated = autoActivated;
+    if (blockExpired) {
+      rec.blocked = false;
+      rec.blockedAt = null;
+      rec.blockedUntil = null;
+      rec.blockReason = '';
+      rec.blockUnit = undefined;
+      rec.blockAmount = undefined;
+    }
 
     const cfg = await fetchPublicConfig();
     return {
