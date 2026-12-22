@@ -150,12 +150,24 @@
     </style>
   </head>
   <body class="min-h-screen bg-matte-950 text-zinc-100 selection:bg-neon-500/30 selection:text-white">
+    <!-- Initial Boot Loading Screen (prevents Login screen flash while verifying session) -->
+    <div
+      id="boot-splash"
+      class="min-h-screen flex flex-col items-center justify-center px-5 bg-matte-950 gap-4"
+    >
+      <div class="w-11 h-11 rounded-full border-2 border-neon-500/20 border-t-neon-500 animate-spin"></div>
+      <div class="font-display italic text-[22px] font-bold tracking-tight">
+        <span class="text-white">XiterTeam</span>
+        <span class="text-neon-500">Client</span>
+      </div>
+    </div>
+
     <!-- ================================================================
          VIEW 1: LOGIN PAGE (Centered Matte Dark Card + Cyan Accent)
          ================================================================ -->
     <main
       id="view-login"
-      class="min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-matte-950 gap-4"
+      class="hidden min-h-screen flex-col items-center justify-center px-5 py-10 bg-matte-950 gap-4"
     >
       <div
         class="w-full max-w-[400px] bg-matte-850 rounded-2xl border-t-[3px] border-t-neon-500 shadow-2xl shadow-black/60 px-6 sm:px-7 pt-8 pb-7"
@@ -616,7 +628,7 @@
                   </button>
                 </div>
 
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" id="filter-status-group" role="tablist" aria-label="Filter status key">
+                <div class="flex flex-wrap items-center gap-1.5" id="filter-status-group" role="tablist" aria-label="Filter status key">
                   <button type="button" data-filter="all" data-i18n="admin.filterAll" class="filter-tab-btn px-3 h-8 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition">Semua</button>
                   <button type="button" data-filter="active" data-i18n="admin.filterActive" class="filter-tab-btn px-3 h-8 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition">Aktif</button>
                   <button type="button" data-filter="unused" data-i18n="admin.filterUnused" class="filter-tab-btn px-3 h-8 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition">Belum dipakai</button>
@@ -1438,9 +1450,9 @@
       id="toast"
       role="status"
       aria-live="polite"
-      class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-lg bg-matte-800 border border-neon-500/40 text-xs font-medium text-zinc-100 shadow-xl whitespace-nowrap max-w-[90vw] truncate"
+      class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[80] hidden items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-matte-800 border border-neon-500/40 text-xs font-medium text-zinc-100 shadow-xl text-center leading-relaxed max-w-[92vw]"
     >
-      <span id="toast-text" class="truncate"></span>
+      <span id="toast-text" class="break-words"></span>
     </div>
 
     <!-- Floating Circular Logo (draggable, triggered from Games > XiterTeam Client) -->
@@ -1857,6 +1869,7 @@
           prefs: 'xiterteam_ui_prefs_v1',
           lang: 'xiterteam_lang_v1',
           floatUi: 'xiterteam_float_ui_v1',
+          sessionHint: 'xiterteam_session_hint_v2',
         };
 
         const LANGUAGES = [
@@ -2521,8 +2534,11 @@
             'auth.wait': 'Пожалуйста, подождите...',
             'auth.note': 'Это может занять несколько секунд',
             'auth.welcome': 'Добро пожаловать!',
-            'games.menuSoon': 'Меню XiterTeam Client скоро будет добавлено',
+            'games.menuSoon': 'Плавающее меню включено! Нажмите на логотип.',
+            'games.openingApp': 'Открытие {name} ({pkg})...',
             'games.launchFallback': 'Не удалось открыть {name} из браузера. Запустите игру напрямую или используйте APK.',
+            'games.previewBlocked': 'Откройте отдельный URL приложения или APK вне предпросмотра.',
+            'games.androidOnly': 'Откройте на Android-устройстве для запуска {name} ({pkg})',
             'admin.tabBlock': 'Блокировка',
             'admin.filterBlocked': 'Заблокированы',
             'status.blocked': 'Заблокирован',
@@ -2715,7 +2731,11 @@
             'auth.wait': 'يرجى الانتظار...',
             'auth.note': 'قد يستغرق هذا بضع ثوانٍ',
             'auth.welcome': 'مرحباً!',
-            'games.menuSoon': 'سيتم إضافة قائمة XiterTeam Client قريباً',
+            'games.menuSoon': 'تم تفعيل الشعار العائم! اضغط على الشعار لفتح القائمة.',
+            'games.openingApp': 'جاري فتح {name} ({pkg})...',
+            'games.launchFallback': 'لم يتم فتح {name} من المتصفح. افتح اللعبة مباشرة من الهاتف أو استخدم نسخة APK.',
+            'games.previewBlocked': 'افتح رابط التطبيق المباشر أو APK خارج وضع المعاينة.',
+            'games.androidOnly': 'افتح على جهاز أندرويد لتشغيل {name} ({pkg})',
             'admin.tabBlock': 'حظر المفتاح',
             'admin.filterBlocked': 'محظور',
             'status.blocked': 'محظور',
@@ -3081,12 +3101,36 @@
           };
         }
 
+        function loadSessionHint() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.sessionHint);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.role === 'admin') return { role: 'admin' };
+            if (parsed && parsed.role === 'user' && typeof parsed.keyId === 'string' && parsed.keyId) {
+              return { role: 'user', keyId: parsed.keyId };
+            }
+            return null;
+          } catch (_) {
+            return null;
+          }
+        }
+
         function loadSession() {
           return currentSession;
         }
 
         function saveSession(session) {
           currentSession = session;
+          try {
+            if (!session) {
+              localStorage.removeItem(STORAGE_KEYS.sessionHint);
+            } else if (session.role === 'admin') {
+              localStorage.setItem(STORAGE_KEYS.sessionHint, JSON.stringify({ role: 'admin' }));
+            } else if (session.role === 'user' && session.keyId) {
+              localStorage.setItem(STORAGE_KEYS.sessionHint, JSON.stringify({ role: 'user', keyId: session.keyId }));
+            }
+          } catch (_) {}
           if (!session) {
             serverKeys = [];
           }
@@ -3333,24 +3377,33 @@
         }
 
         async function copyText(text, successMsg) {
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
+          let copied = false;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
               await navigator.clipboard.writeText(text);
-            } else {
+              copied = true;
+            } catch (_) {
+              copied = false;
+            }
+          }
+          if (!copied) {
+            try {
               const ta = document.createElement('textarea');
               ta.value = text;
+              ta.setAttribute('readonly', '');
               ta.style.position = 'fixed';
+              ta.style.top = '-9999px';
               ta.style.opacity = '0';
               document.body.appendChild(ta);
               ta.focus();
               ta.select();
-              document.execCommand('copy');
+              copied = document.execCommand('copy');
               document.body.removeChild(ta);
+            } catch (_) {
+              copied = false;
             }
-            showToast(successMsg || t('msg.copied'));
-          } catch (e) {
-            showToast(t('msg.copyFail'));
           }
+          showToast(copied ? (successMsg || t('msg.copied')) : t('msg.copyFail'));
         }
 
         function applyLinkBindings() {
@@ -3383,7 +3436,16 @@
           if (typeof renderFloatMenuInfo === 'function') renderFloatMenuInfo();
         }
 
+        function hideBootSplash() {
+          const splash = getEl('boot-splash');
+          if (splash) {
+            splash.classList.add('hidden');
+            splash.classList.remove('flex');
+          }
+        }
+
         function showLoginView() {
+          hideBootSplash();
           clearInterval(profileClockTimer);
           if (typeof hideFloatingUI === 'function') hideFloatingUI(true);
           getEl('view-app').classList.add('hidden');
@@ -3394,6 +3456,7 @@
         }
 
         function showAppView() {
+          hideBootSplash();
           clearInterval(profileClockTimer);
           getEl('view-login').classList.add('hidden');
           getEl('view-login').classList.remove('flex');
@@ -4341,6 +4404,17 @@
             }
           });
 
+          window.addEventListener('resize', function () {
+            [logoBtn, panel].forEach(function (el) {
+              if (!el || el.classList.contains('hidden') || !el.style.left) return;
+              const rect = el.getBoundingClientRect();
+              const maxX = Math.max(4, window.innerWidth - rect.width - 4);
+              const maxY = Math.max(4, window.innerHeight - rect.height - 4);
+              el.style.left = Math.min(maxX, Math.max(4, rect.left)) + 'px';
+              el.style.top = Math.min(maxY, Math.max(4, rect.top)) + 'px';
+            });
+          });
+
           renderFloatControls();
           renderFloatMenuInfo();
           renderFloatViews();
@@ -4633,7 +4707,7 @@
                   '<div class="pending-auto-start font-mono text-[10px] text-amber-400/90 mt-0.5 tabular-nums" data-auto-start-at="' + escapeHtml(autoAt) + '">' +
                   escapeHtml(t('autoStartPrefix') + ' ' + formatShortDate(autoAt) + ' 00:00') +
                   '</div>';
-              } else if (Date.now() > item.expiresAt) {
+              } else if (item.expiresAt !== null && Date.now() > item.expiresAt) {
                 expiryHtml =
                   '<div class="font-mono text-xs text-zinc-400 tabular-nums">' +
                   escapeHtml(formatShortDate(item.expiresAt)) +
@@ -4687,7 +4761,7 @@
                   '<span class="pending-auto-start font-mono text-amber-400/90 tabular-nums" data-auto-start-at="' + escapeHtml(autoAt) + '">' +
                   escapeHtml(t('autoStartPrefix') + ' ' + formatShortDate(autoAt) + ' 00:00') +
                   '</span>';
-              } else if (Date.now() > item.expiresAt) {
+              } else if (item.expiresAt !== null && Date.now() > item.expiresAt) {
                 expiryHtmlMobile =
                   '<span class="font-mono text-zinc-400">' +
                   escapeHtml(formatShortDate(item.expiresAt)) +
@@ -5164,7 +5238,9 @@
           updateDeviceUI();
         }
 
-        async function loadBootstrap() {
+        async function loadBootstrap(allowAutoRestore) {
+          let restored = false;
+          let restoreError = null;
           try {
             const fb = await waitFirebase();
             const data = await fb.bootstrap();
@@ -5176,6 +5252,7 @@
             }
             applyAppInfo();
             applyLinkBindings();
+
             if (data.isAdmin && !currentSession) {
               lastServerSyncAt = Date.now();
               state.appTab = 'profile';
@@ -5184,9 +5261,50 @@
               await refreshAdminKeys();
               applyAppInfo();
               showAppView();
+              restored = true;
+            } else if (allowAutoRestore && !currentSession) {
+              const hint = loadSessionHint();
+              if (hint && hint.role === 'user' && hint.keyId) {
+                try {
+                  const res = await fb.verifyActiveSession('user', hint.keyId, getDeviceId());
+                  if (res && res.record) {
+                    if (res.links) saveLinks(res.links);
+                    if (res.appInfo) saveAppInfo(res.appInfo);
+                    lastServerSyncAt = Date.now();
+                    state.appTab = 'profile';
+                    saveSession({
+                      role: 'user',
+                      keyId: res.record.id,
+                      record: res.record,
+                      loginAt: Date.now(),
+                    });
+                    applyAppInfo();
+                    showAppView();
+                    restored = true;
+                  }
+                } catch (verifyErr) {
+                  saveSession(null);
+                  if (verifyErr && verifyErr.code === 'KEY_BLOCKED') {
+                    restoreError = t('msg.keyBlocked');
+                  } else if (verifyErr && verifyErr.code === 'KEY_EXPIRED') {
+                    restoreError = t('msg.keyExpired');
+                  } else if (
+                    verifyErr &&
+                    (verifyErr.code === 'DEVICE_RESET' || verifyErr.code === 'KEY_UNAVAILABLE')
+                  ) {
+                    restoreError = t('msg.keyUnavailable');
+                  }
+                }
+              } else if (hint && hint.role === 'admin') {
+                saveSession(null);
+              }
             }
           } catch (_) {
             // Keep UI responsive even during transient boot
+          }
+          if (!restored && !currentSession) {
+            showLoginView();
+            if (restoreError) showLoginError(restoreError);
           }
         }
 
@@ -5214,7 +5332,6 @@
           initAdminControls();
           applyAppInfo();
           applyLanguage(getLang());
-          showLoginView();
 
           document.addEventListener('visibilitychange', function () {
             if (!document.hidden && currentSession && Date.now() - lastServerSyncAt > 60000) {
@@ -5222,7 +5339,7 @@
             }
           });
 
-          await loadBootstrap();
+          await loadBootstrap(true);
         }
 
         boot();
