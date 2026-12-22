@@ -395,10 +395,10 @@
 
             <!-- Free Fire (com.dts.freefireth) -->
             <a
-              href="intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.dts.freefireth;end"
-              target="_top"
+              href="freefireth://"
               data-launch-pkg="com.dts.freefireth"
               data-launch-name="Free Fire"
+              data-launch-schemes="freefireth://,freefire://,freefiremobile://"
               class="ff-launch-card block w-full text-left rounded-2xl bg-matte-850 hover:bg-[#191d21] active:scale-[0.99] border border-white/[0.06] px-4 py-4 flex items-center gap-4 transition select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-500"
             >
               <div class="w-16 h-16 rounded-2xl overflow-hidden shrink-0 pointer-events-none">
@@ -444,10 +444,10 @@
 
             <!-- Free Fire MAX (com.dts.freefiremax) -->
             <a
-              href="intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.dts.freefiremax;end"
-              target="_top"
+              href="freefiremax://"
               data-launch-pkg="com.dts.freefiremax"
               data-launch-name="Free Fire MAX"
+              data-launch-schemes="freefiremax://,ffmax://,freefireth://"
               class="ff-launch-card block w-full text-left rounded-2xl bg-matte-850 hover:bg-[#191d21] active:scale-[0.99] border border-white/[0.06] px-4 py-4 flex items-center gap-4 transition select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-500"
             >
               <div class="w-16 h-16 rounded-2xl overflow-hidden shrink-0 pointer-events-none">
@@ -2073,6 +2073,7 @@
             'auth.welcome': 'Selamat datang!',
             'games.menuSoon': 'Logo melayang aktif! Ketuk logo untuk membuka menu.',
             'games.openingApp': 'Membuka {name} ({pkg})...',
+            'games.launchFallback': '{name} tidak merespons dari browser. Buka langsung lewat ikon game di HP atau versi APK.',
             'games.previewBlocked': 'Buka lewat link aplikasi langsung atau APK (mode preview membatasi buka app)',
             'games.androidOnly': 'Buka dari HP Android untuk menjalankan {name} ({pkg})',
             'profile.adminVerified': 'Administrator (Terverifikasi Server)',
@@ -2297,6 +2298,7 @@
             'auth.welcome': 'Welcome!',
             'games.menuSoon': 'Floating logo enabled! Tap the logo to open menu.',
             'games.openingApp': 'Opening {name} ({pkg})...',
+            'games.launchFallback': '{name} did not open from browser. Launch the game directly from your home screen or use the APK version.',
             'games.previewBlocked': 'Open the standalone app URL or APK to launch outside preview',
             'games.androidOnly': 'Open on Android device to launch {name} ({pkg})',
             'profile.adminVerified': 'Administrator (Server Verified)',
@@ -2520,6 +2522,7 @@
             'auth.note': 'Это может занять несколько секунд',
             'auth.welcome': 'Добро пожаловать!',
             'games.menuSoon': 'Меню XiterTeam Client скоро будет добавлено',
+            'games.launchFallback': 'Не удалось открыть {name} из браузера. Запустите игру напрямую или используйте APK.',
             'admin.tabBlock': 'Блокировка',
             'admin.filterBlocked': 'Заблокированы',
             'status.blocked': 'Заблокирован',
@@ -3785,6 +3788,12 @@
             card.addEventListener('click', function (e) {
               const pkg = card.dataset.launchPkg;
               const name = card.dataset.launchName || 'Free Fire';
+              const schemes = (card.dataset.launchSchemes || '')
+                .split(',')
+                .map(function (s) {
+                  return s.trim();
+                })
+                .filter(Boolean);
               if (!pkg) return;
               if (!/Android/i.test(navigator.userAgent)) {
                 e.preventDefault();
@@ -3798,10 +3807,52 @@
                 inIframe = true;
               }
               if (inIframe) {
+                e.preventDefault();
                 showToast(t('games.previewBlocked'));
-              } else {
-                showToast(t('games.openingApp', { name: name, pkg: pkg }));
+                return;
               }
+
+              showToast(t('games.openingApp', { name: name, pkg: pkg }));
+
+              let appOpened = false;
+              function markOpened() {
+                if (document.hidden || document.visibilityState === 'hidden') {
+                  appOpened = true;
+                }
+              }
+              function markPageHide() {
+                appOpened = true;
+              }
+              document.addEventListener('visibilitychange', markOpened);
+              window.addEventListener('pagehide', markPageHide, { once: true });
+              window.addEventListener('blur', markPageHide, { once: true });
+
+              function trySchemeLink(uri) {
+                if (appOpened || document.hidden) return;
+                try {
+                  const link = document.createElement('a');
+                  link.href = uri;
+                  link.style.display = 'none';
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                } catch (_) {}
+              }
+
+              schemes.slice(1).forEach(function (altUri, idx) {
+                setTimeout(function () {
+                  trySchemeLink(altUri);
+                }, 380 * (idx + 1));
+              });
+
+              setTimeout(function () {
+                document.removeEventListener('visibilitychange', markOpened);
+                window.removeEventListener('pagehide', markPageHide);
+                window.removeEventListener('blur', markPageHide);
+                if (!appOpened && !document.hidden) {
+                  showToast(t('games.launchFallback', { name: name, pkg: pkg }));
+                }
+              }, 1400);
             });
             card.addEventListener('contextmenu', function (e) {
               e.preventDefault();
