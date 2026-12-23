@@ -1,0 +1,249 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidKeyHash(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPasswordAdmin() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email == 'admin@xiterteam.app';
+    }
+
+    function isAdmin() {
+      return isPasswordAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['group', 'channel', 'getKey', 'version', 'release', 'adminInitialized', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'group', 'channel', 'getKey', 'version', 'release', 'adminInitialized', 'updatedAt',
+          'floatButtonStyle', 'detailYoutube', 'detailTeleGroup', 'detailTeleChannel', 'detailDeveloper'
+        ]) &&
+        data.group is string && data.group.size() <= 300 &&
+        data.channel is string && data.channel.size() <= 300 &&
+        data.getKey is string && data.getKey.size() <= 300 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.release is string && data.release.size() >= 1 && data.release.size() <= 32 &&
+        data.adminInitialized is bool &&
+        (!('floatButtonStyle' in data) || data.floatButtonStyle in ['classic', 'switch']) &&
+        (!('detailYoutube' in data) || (data.detailYoutube is string && data.detailYoutube.size() <= 60)) &&
+        (!('detailTeleGroup' in data) || (data.detailTeleGroup is string && data.detailTeleGroup.size() <= 60)) &&
+        (!('detailTeleChannel' in data) || (data.detailTeleChannel is string && data.detailTeleChannel.size() <= 60)) &&
+        (!('detailDeveloper' in data) || (data.detailDeveloper is string && data.detailDeveloper.size() <= 60)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLicense(data) {
+      return data.keys().hasAll([
+          'key', 'note', 'unit', 'amount', 'durationMs', 'extraMs', 'maxDevices',
+          'usedDevices', 'boundUids', 'ownerUid', 'activateOnFirstLogin',
+          'autoStartAtMs', 'autoActivated', 'createdAtMs', 'createdAt', 'updatedAt',
+          'activatedAtMs', 'expiresAtMs', 'blocked', 'blockedAtMs', 'blockedUntilMs', 'blockReason'
+        ]) &&
+        data.keys().hasOnly([
+          'key', 'note', 'unit', 'amount', 'durationMs', 'extraMs', 'maxDevices',
+          'usedDevices', 'boundUids', 'ownerUid', 'activateOnFirstLogin',
+          'autoStartAtMs', 'autoActivated', 'createdAtMs', 'createdAt', 'updatedAt',
+          'activatedAtMs', 'expiresAtMs', 'blocked', 'blockedAtMs', 'blockedUntilMs',
+          'blockReason', 'blockUnit', 'blockAmount'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 80 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.unit in ['hour', 'day', 'week', 'month', 'year', 'permanent'] &&
+        data.amount is int && data.amount >= 1 && data.amount <= 10000 &&
+        (data.durationMs == null || (data.durationMs is int && data.durationMs >= 0)) &&
+        data.extraMs is int && data.extraMs >= 0 &&
+        (data.maxDevices == null || (data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 1000)) &&
+        data.usedDevices is list && data.usedDevices.size() <= 50 &&
+        (data.usedDevices.size() == 0 || (data.usedDevices[0] is string && data.usedDevices[0].size() >= 8 && data.usedDevices[0].size() <= 64)) &&
+        data.boundUids is list && data.boundUids.size() <= 50 &&
+        (data.boundUids.size() == 0 || (data.boundUids[0] is string && data.boundUids[0].size() >= 1 && data.boundUids[0].size() <= 128)) &&
+        (data.ownerUid == null || (data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128)) &&
+        data.activateOnFirstLogin is bool &&
+        (data.autoStartAtMs == null || data.autoStartAtMs is int) &&
+        data.autoActivated is bool &&
+        data.createdAtMs is int && data.createdAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (data.activatedAtMs == null || data.activatedAtMs is int) &&
+        (data.expiresAtMs == null || data.expiresAtMs is int) &&
+        data.blocked is bool &&
+        (data.blockedAtMs == null || data.blockedAtMs is int) &&
+        (data.blockedUntilMs == null || data.blockedUntilMs is int) &&
+        data.blockReason is string && data.blockReason.size() <= 160 &&
+        (!('blockUnit' in data) || data.blockUnit in ['hour', 'day', 'week', 'year', 'permanent']) &&
+        (!('blockAmount' in data) || (data.blockAmount is int && data.blockAmount >= 1 && data.blockAmount <= 10000));
+    }
+
+    function isBlockActive(cur) {
+      return cur.blocked == true && (cur.blockedUntilMs == null || request.time.toMillis() < cur.blockedUntilMs);
+    }
+
+    function isValidUserClaimOrBind(inc, cur) {
+      return !isBlockActive(cur) &&
+        (cur.expiresAtMs == null || request.time.toMillis() <= cur.expiresAtMs) &&
+        inc.diff(cur).affectedKeys().hasOnly([
+          'ownerUid', 'boundUids', 'usedDevices', 'activatedAtMs', 'expiresAtMs', 'autoActivated', 'updatedAt',
+          'blocked', 'blockedAtMs', 'blockedUntilMs', 'blockReason', 'blockUnit', 'blockAmount'
+        ]) &&
+        (
+          (
+            !cur.blocked &&
+            inc.blocked == false &&
+            inc.blockedAtMs == cur.blockedAtMs &&
+            inc.blockedUntilMs == cur.blockedUntilMs &&
+            inc.blockReason == cur.blockReason &&
+            (!('blockUnit' in cur) ? !('blockUnit' in inc) : ('blockUnit' in inc && inc.blockUnit == cur.blockUnit)) &&
+            (!('blockAmount' in cur) ? !('blockAmount' in inc) : ('blockAmount' in inc && inc.blockAmount == cur.blockAmount))
+          ) ||
+          (
+            cur.blocked == true &&
+            cur.blockedUntilMs is int &&
+            request.time.toMillis() >= cur.blockedUntilMs &&
+            inc.blocked == false &&
+            inc.blockedAtMs == null &&
+            inc.blockedUntilMs == null &&
+            inc.blockReason == '' &&
+            !('blockUnit' in inc) &&
+            !('blockAmount' in inc)
+          )
+        ) &&
+        inc.ownerUid == (cur.ownerUid == null ? request.auth.uid : cur.ownerUid) &&
+        inc.boundUids.size() >= cur.boundUids.size() &&
+        request.auth.uid in inc.boundUids &&
+        inc.usedDevices.size() >= cur.usedDevices.size() &&
+        (cur.maxDevices == null || inc.usedDevices.size() <= cur.maxDevices) &&
+        (
+          (
+            cur.activatedAtMs == null &&
+            cur.activateOnFirstLogin == true &&
+            cur.unit != 'permanent' &&
+            inc.activatedAtMs is int &&
+            inc.expiresAtMs == inc.activatedAtMs + cur.durationMs &&
+            (
+              (inc.autoActivated == false && inc.activatedAtMs >= request.time.toMillis() - 120000 && inc.activatedAtMs <= request.time.toMillis() + 120000) ||
+              (cur.autoStartAtMs is int && request.time.toMillis() >= cur.autoStartAtMs && inc.autoActivated == true && inc.activatedAtMs == cur.autoStartAtMs)
+            )
+          ) ||
+          (
+            inc.activatedAtMs == cur.activatedAtMs &&
+            inc.expiresAtMs == cur.expiresAtMs &&
+            inc.autoActivated == cur.autoActivated
+          )
+        );
+    }
+
+    function isValidFloatingMenuItem(data) {
+      return data.keys().hasAll([
+          'key', 'tab', 'section', 'type', 'label', 'shape',
+          'min', 'max', 'step', 'defaultValue', 'options', 'order',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'key', 'tab', 'section', 'type', 'label', 'shape',
+          'min', 'max', 'step', 'defaultValue', 'options', 'order',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 64 && data.key.matches('^[a-zA-Z0-9_]+$') &&
+        data.tab is string && data.tab.size() >= 1 && data.tab.size() <= 64 && data.tab.matches('^[a-zA-Z0-9_]+$') &&
+        data.section in ['top', 'bottom'] &&
+        data.type in ['checkbox', 'slider', 'select'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        data.shape in ['square', 'circle'] &&
+        data.min is int && data.min >= -10000 && data.min <= 10000 &&
+        data.max is int && data.max >= data.min && data.max <= 10000 &&
+        data.step is int && data.step >= 1 && data.step <= 1000 &&
+        data.defaultValue is string && data.defaultValue.size() <= 60 &&
+        data.options is list && data.options.size() <= 20 &&
+        (data.options.size() == 0 || (data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 60)) &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFloatingMenuTab(data) {
+      return data.keys().hasAll(['label', 'title', 'icon', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['label', 'title', 'icon', 'order', 'createdAt', 'updatedAt']) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 24 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+        data.icon in ['crosshair', 'user', 'eye', 'wind', 'star', 'bolt', 'shield', 'wrench', 'flame', 'skull', 'globe', 'layers'] &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create: if isPasswordAdmin() && isValidId(adminId) && request.auth.uid == adminId && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && configId == 'public' && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && configId == 'public' && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /licenses/{licenseId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidKeyHash(licenseId));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidKeyHash(licenseId) && isValidLicense(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidKeyHash(licenseId) && isValidLicense(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() || isValidUserClaimOrBind(incoming(), existing())
+      );
+      allow delete: if isAdmin() && isValidKeyHash(licenseId);
+    }
+
+    match /floatingMenuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isAdmin() && isValidId(itemId) && isValidFloatingMenuItem(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidFloatingMenuItem(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /floatingMenuTabs/{tabId} {
+      allow get: if isValidId(tabId);
+      allow list: if request.query.limit <= 50;
+      allow create: if isAdmin() && isValidId(tabId) && isValidFloatingMenuTab(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(tabId) && isValidFloatingMenuTab(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(tabId);
+    }
+  }
+}
