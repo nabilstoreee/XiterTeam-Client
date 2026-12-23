@@ -1,6 +1,0 @@
-{
-  "name": "XiterTeam",
-  "description": "Halaman login license key dan panel admin manajemen key untuk XiterTeam (HTML, Tailwind CSS CDN, Vanilla JavaScript).",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
