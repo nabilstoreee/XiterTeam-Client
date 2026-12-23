@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator identity document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrator role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was created."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Public application links and About metadata managed by admin.",
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Telegram group URL."
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Telegram channel URL."
+        },
+        "getKey": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Get Key contact URL."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Application version label."
+        },
+        "release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Application release label."
+        },
+        "adminInitialized": {
+          "type": "boolean",
+          "description": "Whether the single Firebase Email/Password admin account has been initialized."
+        },
+        "floatButtonStyle": {
+          "type": "string",
+          "enum": ["classic", "switch"],
+          "description": "Global toggle button style for the floating menu (classic checkbox or glowing pill switch)."
+        },
+        "detailYoutube": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "YouTube channel name displayed in the Function tab Details card."
+        },
+        "detailTeleGroup": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Telegram group name displayed in the Function tab Details card."
+        },
+        "detailTeleChannel": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Telegram channel name displayed in the Function tab Details card."
+        },
+        "detailDeveloper": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Developer name displayed in the Function tab Details card."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["group", "channel", "getKey", "version", "release", "adminInitialized", "updatedAt"]
+    },
+    "LicenseKey": {
+      "title": "LicenseKey",
+      "description": "Client license key record keyed by SHA-256 hash of the normalized key.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "License key string."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional buyer or admin note."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hour", "day", "week", "month", "year", "permanent"],
+          "description": "Duration unit."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Numeric duration amount."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Duration in milliseconds (null for permanent)."
+        },
+        "extraMs": {
+          "type": "integer",
+          "description": "Added duration milliseconds."
+        },
+        "maxDevices": {
+          "type": "integer",
+          "description": "Maximum allowed devices (null for unlimited)."
+        },
+        "usedDevices": {
+          "type": "array",
+          "description": "Registered HWID device identifiers (max 50)."
+        },
+        "boundUids": {
+          "type": "array",
+          "description": "Firebase Auth UIDs that activated this key (max 50)."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "First verified Firebase Auth UID to claim this key."
+        },
+        "activateOnFirstLogin": {
+          "type": "boolean",
+          "description": "Whether countdown begins on first login."
+        },
+        "autoStartAtMs": {
+          "type": "integer",
+          "description": "Midnight auto-activation timestamp in ms."
+        },
+        "autoActivated": {
+          "type": "boolean",
+          "description": "Whether auto-activation occurred."
+        },
+        "createdAtMs": {
+          "type": "integer",
+          "description": "Creation epoch time in ms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        },
+        "activatedAtMs": {
+          "type": "integer",
+          "description": "Activation epoch time in ms."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Expiration epoch time in ms."
+        },
+        "blocked": {
+          "type": "boolean",
+          "description": "Whether the key is currently blocked."
+        },
+        "blockedAtMs": {
+          "type": "integer",
+          "description": "Block start epoch time in ms."
+        },
+        "blockedUntilMs": {
+          "type": "integer",
+          "description": "Block end epoch time in ms (null if permanent block or unblocked)."
+        },
+        "blockReason": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional block reason note."
+        },
+        "blockUnit": {
+          "type": "string",
+          "enum": ["hour", "day", "week", "year", "permanent"],
+          "description": "Block duration unit."
+        },
+        "blockAmount": {
+          "type": "integer",
+          "description": "Block duration numeric amount."
+        }
+      },
+      "required": [
+        "key",
+        "note",
+        "unit",
+        "amount",
+        "durationMs",
+        "extraMs",
+        "maxDevices",
+        "usedDevices",
+        "boundUids",
+        "ownerUid",
+        "activateOnFirstLogin",
+        "autoStartAtMs",
+        "autoActivated",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt",
+        "activatedAtMs",
+        "expiresAtMs",
+        "blocked",
+        "blockedAtMs",
+        "blockedUntilMs",
+        "blockReason"
+      ]
+    },
+    "FloatingMenuItem": {
+      "title": "FloatingMenuItem",
+      "description": "Dynamic feature control displayed inside the floating menu (Aim, Player, or Visual/ESP), managed by admin.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Unique state key identifier."
+        },
+        "tab": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Target tab ID in floating menu (aim, player, visual, or a custom tab ID)."
+        },
+        "section": {
+          "type": "string",
+          "enum": ["top", "bottom"],
+          "description": "Placement group within the tab (top = merged, bottom = separated by divider)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["checkbox", "slider", "select"],
+          "description": "Control type rendered inside the tab."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display label shown to users."
+        },
+        "shape": {
+          "type": "string",
+          "enum": ["square", "circle"],
+          "description": "Checkbox icon shape."
+        },
+        "min": {
+          "type": "integer",
+          "description": "Minimum value for slider controls."
+        },
+        "max": {
+          "type": "integer",
+          "description": "Maximum value for slider controls."
+        },
+        "step": {
+          "type": "integer",
+          "description": "Step increment for slider controls."
+        },
+        "defaultValue": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Default control value serialized as string."
+        },
+        "options": {
+          "type": "array",
+          "description": "Dropdown option strings for select controls (max 20)."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order within the tab and section."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "key",
+        "tab",
+        "section",
+        "type",
+        "label",
+        "shape",
+        "min",
+        "max",
+        "step",
+        "defaultValue",
+        "options",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FloatingMenuTab": {
+      "title": "FloatingMenuTab",
+      "description": "Custom floating menu sidebar tab created by administrators.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Short label displayed on the floating menu sidebar rail."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Heading displayed at the top of the tab card."
+        },
+        "icon": {
+          "type": "string",
+          "enum": ["crosshair", "user", "eye", "wind", "star", "bolt", "shield", "wrench", "flame", "skull", "globe", "layers"],
+          "description": "Sidebar icon preset identifier."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order in the sidebar rail."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["label", "title", "icon", "order", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Additional administrator accounts authorized by the bootstrapped owner."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Application public configuration document at appConfig/public."
+    },
+    "/licenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/LicenseKey" },
+      "description": "License key documents keyed by lowercase SHA-256 hex digest."
+    },
+    "/floatingMenuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/FloatingMenuItem" },
+      "description": "Dynamic floating menu controls configured by administrators."
+    },
+    "/floatingMenuTabs/{tabId}": {
+      "schema": { "$ref": "#/entities/FloatingMenuTab" },
+      "description": "Custom floating menu tabs configured by administrators."
+    }
+  }
+}
