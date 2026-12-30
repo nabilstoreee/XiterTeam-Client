@@ -1,0 +1,513 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidKeyHash(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPasswordAdmin() {
+      return isSignedIn() &&
+        'firebase' in request.auth.token &&
+        'sign_in_provider' in request.auth.token.firebase &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'admin@xiterteam.app';
+    }
+
+    function isAdmin() {
+      return isPasswordAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['group', 'channel', 'getKey', 'version', 'release', 'adminInitialized', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'group', 'channel', 'getKey', 'version', 'release', 'adminInitialized', 'updatedAt',
+          'floatButtonStyle', 'detailYoutube', 'detailTeleGroup', 'detailTeleChannel', 'detailDeveloper'
+        ]) &&
+        data.group is string && data.group.size() <= 300 &&
+        data.channel is string && data.channel.size() <= 300 &&
+        data.getKey is string && data.getKey.size() <= 300 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.release is string && data.release.size() >= 1 && data.release.size() <= 32 &&
+        data.adminInitialized is bool &&
+        (!('floatButtonStyle' in data) || data.floatButtonStyle in ['classic', 'switch']) &&
+        (!('detailYoutube' in data) || (data.detailYoutube is string && data.detailYoutube.size() <= 60)) &&
+        (!('detailTeleGroup' in data) || (data.detailTeleGroup is string && data.detailTeleGroup.size() <= 60)) &&
+        (!('detailTeleChannel' in data) || (data.detailTeleChannel is string && data.detailTeleChannel.size() <= 60)) &&
+        (!('detailDeveloper' in data) || (data.detailDeveloper is string && data.detailDeveloper.size() <= 60)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLicense(data) {
+      return data.keys().hasAll([
+          'key', 'note', 'unit', 'amount', 'durationMs', 'extraMs', 'maxDevices',
+          'usedDevices', 'boundUids', 'ownerUid', 'activateOnFirstLogin',
+          'autoStartAtMs', 'autoActivated', 'createdAtMs', 'createdAt', 'updatedAt',
+          'activatedAtMs', 'expiresAtMs', 'blocked', 'blockedAtMs', 'blockedUntilMs', 'blockReason'
+        ]) &&
+        data.keys().hasOnly([
+          'key', 'note', 'unit', 'amount', 'durationMs', 'extraMs', 'maxDevices',
+          'usedDevices', 'boundUids', 'ownerUid', 'activateOnFirstLogin',
+          'autoStartAtMs', 'autoActivated', 'createdAtMs', 'createdAt', 'updatedAt',
+          'activatedAtMs', 'expiresAtMs', 'blocked', 'blockedAtMs', 'blockedUntilMs',
+          'blockReason', 'blockUnit', 'blockAmount'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 80 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.unit in ['hour', 'day', 'week', 'month', 'year', 'permanent'] &&
+        data.amount is int && data.amount >= 1 && data.amount <= 10000 &&
+        (data.durationMs == null || (data.durationMs is int && data.durationMs >= 0)) &&
+        data.extraMs is int && data.extraMs >= 0 &&
+        (data.maxDevices == null || (data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 1000)) &&
+        data.usedDevices is list && data.usedDevices.size() <= 50 &&
+        (data.usedDevices.size() == 0 || (data.usedDevices[0] is string && data.usedDevices[0].size() >= 8 && data.usedDevices[0].size() <= 64)) &&
+        data.boundUids is list && data.boundUids.size() <= 50 &&
+        (data.boundUids.size() == 0 || (data.boundUids[0] is string && data.boundUids[0].size() >= 1 && data.boundUids[0].size() <= 128)) &&
+        (data.ownerUid == null || (data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128)) &&
+        data.activateOnFirstLogin is bool &&
+        (data.autoStartAtMs == null || data.autoStartAtMs is int) &&
+        data.autoActivated is bool &&
+        data.createdAtMs is int && data.createdAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (data.activatedAtMs == null || data.activatedAtMs is int) &&
+        (data.expiresAtMs == null || data.expiresAtMs is int) &&
+        data.blocked is bool &&
+        (data.blockedAtMs == null || data.blockedAtMs is int) &&
+        (data.blockedUntilMs == null || data.blockedUntilMs is int) &&
+        data.blockReason is string && data.blockReason.size() <= 160 &&
+        (!('blockUnit' in data) || data.blockUnit in ['hour', 'day', 'week', 'year', 'permanent']) &&
+        (!('blockAmount' in data) || (data.blockAmount is int && data.blockAmount >= 1 && data.blockAmount <= 10000));
+    }
+
+    function isBlockActive(cur) {
+      return cur.blocked == true && (cur.blockedUntilMs == null || request.time.toMillis() < cur.blockedUntilMs);
+    }
+
+    function isValidUserClaimOrBind(inc, cur) {
+      return !isBlockActive(cur) &&
+        (cur.expiresAtMs == null || request.time.toMillis() <= cur.expiresAtMs) &&
+        inc.diff(cur).affectedKeys().hasOnly([
+          'ownerUid', 'boundUids', 'usedDevices', 'activatedAtMs', 'expiresAtMs', 'autoActivated', 'updatedAt',
+          'blocked', 'blockedAtMs', 'blockedUntilMs', 'blockReason', 'blockUnit', 'blockAmount'
+        ]) &&
+        (
+          (
+            !cur.blocked &&
+            inc.blocked == false &&
+            inc.blockedAtMs == cur.blockedAtMs &&
+            inc.blockedUntilMs == cur.blockedUntilMs &&
+            inc.blockReason == cur.blockReason &&
+            (!('blockUnit' in cur) ? !('blockUnit' in inc) : ('blockUnit' in inc && inc.blockUnit == cur.blockUnit)) &&
+            (!('blockAmount' in cur) ? !('blockAmount' in inc) : ('blockAmount' in inc && inc.blockAmount == cur.blockAmount))
+          ) ||
+          (
+            cur.blocked == true &&
+            cur.blockedUntilMs is int &&
+            request.time.toMillis() >= cur.blockedUntilMs &&
+            inc.blocked == false &&
+            inc.blockedAtMs == null &&
+            inc.blockedUntilMs == null &&
+            inc.blockReason == '' &&
+            !('blockUnit' in inc) &&
+            !('blockAmount' in inc)
+          )
+        ) &&
+        inc.ownerUid == (cur.ownerUid == null ? request.auth.uid : cur.ownerUid) &&
+        inc.boundUids.size() >= cur.boundUids.size() &&
+        request.auth.uid in inc.boundUids &&
+        inc.usedDevices.size() >= cur.usedDevices.size() &&
+        (cur.maxDevices == null || inc.usedDevices.size() <= cur.maxDevices) &&
+        (
+          (
+            cur.activatedAtMs == null &&
+            cur.activateOnFirstLogin == true &&
+            cur.unit != 'permanent' &&
+            inc.activatedAtMs is int &&
+            inc.expiresAtMs == inc.activatedAtMs + cur.durationMs &&
+            (
+              (inc.autoActivated == false && inc.activatedAtMs >= request.time.toMillis() - 120000 && inc.activatedAtMs <= request.time.toMillis() + 120000) ||
+              (cur.autoStartAtMs is int && request.time.toMillis() >= cur.autoStartAtMs && inc.autoActivated == true && inc.activatedAtMs == cur.autoStartAtMs)
+            )
+          ) ||
+          (
+            inc.activatedAtMs == cur.activatedAtMs &&
+            inc.expiresAtMs == cur.expiresAtMs &&
+            inc.autoActivated == cur.autoActivated
+          )
+        );
+    }
+
+    function isValidFloatingMenuItem(data) {
+      return data.keys().hasAll([
+          'key', 'tab', 'section', 'type', 'label', 'shape',
+          'min', 'max', 'step', 'defaultValue', 'options', 'order',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'key', 'tab', 'section', 'type', 'label', 'shape',
+          'min', 'max', 'step', 'defaultValue', 'options', 'order',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 64 && data.key.matches('^[a-zA-Z0-9_]+$') &&
+        data.tab is string && data.tab.size() >= 1 && data.tab.size() <= 64 && data.tab.matches('^[a-zA-Z0-9_]+$') &&
+        data.section in ['top', 'bottom'] &&
+        data.type in ['checkbox', 'slider', 'select'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        data.shape in ['square', 'circle'] &&
+        data.min is int && data.min >= -10000 && data.min <= 10000 &&
+        data.max is int && data.max >= data.min && data.max <= 10000 &&
+        data.step is int && data.step >= 1 && data.step <= 1000 &&
+        data.defaultValue is string && data.defaultValue.size() <= 60 &&
+        data.options is list && data.options.size() <= 20 &&
+        (data.options.size() == 0 || (data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 60)) &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFloatingMenuTab(data) {
+      return data.keys().hasAll(['label', 'title', 'icon', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['label', 'title', 'icon', 'order', 'createdAt', 'updatedAt']) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 24 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+        data.icon in ['crosshair', 'user', 'eye', 'wind', 'star', 'bolt', 'shield', 'wrench', 'flame', 'skull', 'globe', 'layers'] &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHubConfig(data) {
+      return data.keys().hasAll([
+          'heroTitle', 'heroSubtitle', 'statusText', 'heroBannerUrl', 'loginBannerUrl',
+          'infoBtnLabel', 'buyBtnLabel', 'supportBtnLabel', 'communityBtnLabel',
+          'infoTitle', 'infoImageUrl', 'infoPrompt', 'infoText',
+          'priceTitle', 'priceCtaLabel',
+          'buyTelegramUrl', 'supportUrl', 'communityUrl',
+          'socialTelegramUrl', 'socialInstagramUrl', 'socialTiktokUrl',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'heroTitle', 'heroSubtitle', 'statusText', 'heroBannerUrl', 'loginBannerUrl', 'loginBgVideoUrl',
+          'floatMenuTitle', 'floatMenuSubtitle',
+          'appTitle', 'headerLogoUrl', 'gameCardLogoUrl', 'floatLogoUrl',
+          'infoBtnLabel', 'buyBtnLabel', 'supportBtnLabel', 'communityBtnLabel',
+          'infoTitle', 'infoImageUrl', 'infoPrompt', 'infoText',
+          'priceTitle', 'priceCtaLabel',
+          'buyTelegramUrl', 'supportUrl', 'communityUrl',
+          'socialTelegramUrl', 'socialInstagramUrl', 'socialTiktokUrl',
+          'updatedAt'
+        ]) &&
+        data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 60 &&
+        data.heroSubtitle is string && data.heroSubtitle.size() <= 120 &&
+        data.statusText is string && data.statusText.size() <= 40 &&
+        data.heroBannerUrl is string && data.heroBannerUrl.size() <= 500 &&
+        data.loginBannerUrl is string && data.loginBannerUrl.size() <= 500 &&
+        (!('loginBgVideoUrl' in data) || (data.loginBgVideoUrl is string && data.loginBgVideoUrl.size() <= 500)) &&
+        (!('floatMenuTitle' in data) || (data.floatMenuTitle is string && data.floatMenuTitle.size() <= 60)) &&
+        (!('floatMenuSubtitle' in data) || (data.floatMenuSubtitle is string && data.floatMenuSubtitle.size() <= 60)) &&
+        (!('appTitle' in data) || (data.appTitle is string && data.appTitle.size() <= 60)) &&
+        (!('headerLogoUrl' in data) || (data.headerLogoUrl is string && data.headerLogoUrl.size() <= 200000)) &&
+        (!('gameCardLogoUrl' in data) || (data.gameCardLogoUrl is string && data.gameCardLogoUrl.size() <= 200000)) &&
+        (!('floatLogoUrl' in data) || (data.floatLogoUrl is string && data.floatLogoUrl.size() <= 200000)) &&
+        data.infoBtnLabel is string && data.infoBtnLabel.size() >= 1 && data.infoBtnLabel.size() <= 28 &&
+        data.buyBtnLabel is string && data.buyBtnLabel.size() >= 1 && data.buyBtnLabel.size() <= 28 &&
+        data.supportBtnLabel is string && data.supportBtnLabel.size() >= 1 && data.supportBtnLabel.size() <= 28 &&
+        data.communityBtnLabel is string && data.communityBtnLabel.size() >= 1 && data.communityBtnLabel.size() <= 28 &&
+        data.infoTitle is string && data.infoTitle.size() >= 1 && data.infoTitle.size() <= 60 &&
+        data.infoImageUrl is string && data.infoImageUrl.size() <= 500 &&
+        data.infoPrompt is string && data.infoPrompt.size() <= 80 &&
+        data.infoText is string && data.infoText.size() <= 600 &&
+        data.priceTitle is string && data.priceTitle.size() >= 1 && data.priceTitle.size() <= 60 &&
+        data.priceCtaLabel is string && data.priceCtaLabel.size() >= 1 && data.priceCtaLabel.size() <= 40 &&
+        data.buyTelegramUrl is string && data.buyTelegramUrl.size() <= 300 &&
+        data.supportUrl is string && data.supportUrl.size() <= 300 &&
+        data.communityUrl is string && data.communityUrl.size() <= 300 &&
+        data.socialTelegramUrl is string && data.socialTelegramUrl.size() <= 300 &&
+        data.socialInstagramUrl is string && data.socialInstagramUrl.size() <= 300 &&
+        data.socialTiktokUrl is string && data.socialTiktokUrl.size() <= 300 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPricePlan(data) {
+      return data.keys().hasAll(['name', 'badge', 'duration', 'price', 'theme', 'icon', 'telegramUrl', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'badge', 'duration', 'price', 'theme', 'icon', 'telegramUrl', 'order', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.badge is string && data.badge.size() <= 40 &&
+        data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 40 &&
+        data.price is string && data.price.size() >= 1 && data.price.size() <= 32 &&
+        data.theme in ['crimson', 'coral', 'dark', 'gold', 'rose'] &&
+        data.icon in ['user', 'crown', 'briefcase', 'skull', 'gem', 'shield', 'star', 'bolt'] &&
+        data.telegramUrl is string && data.telegramUrl.size() <= 300 &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFontConfig(data) {
+      return data.keys().hasAll(['mode', 'name', 'source', 'format', 'scale', 'updatedAt']) &&
+        data.keys().hasOnly(['mode', 'name', 'source', 'format', 'scale', 'updatedAt']) &&
+        data.mode in ['default', 'preset', 'google', 'upload', 'url'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.source is string && data.source.size() <= 700000 &&
+        data.format in ['', 'truetype', 'opentype', 'woff', 'woff2'] &&
+        data.scale is int && data.scale >= 75 && data.scale <= 125 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'modalTitle', 'qrisImageUrl', 'qrisLabel', 'telegramUrl',
+          'paymentNote', 'enableQris', 'enableTelegram', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'modalTitle', 'qrisImageUrl', 'qrisLabel', 'telegramUrl', 'whatsappNumber',
+          'paymentNote', 'enableQris', 'enableTelegram', 'updatedAt'
+        ]) &&
+        data.modalTitle is string && data.modalTitle.size() >= 1 && data.modalTitle.size() <= 50 &&
+        data.qrisImageUrl is string && data.qrisImageUrl.size() <= 400000 &&
+        data.qrisLabel is string && data.qrisLabel.size() <= 40 &&
+        data.telegramUrl is string && data.telegramUrl.size() <= 300 &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 32)) &&
+        data.paymentNote is string && data.paymentNote.size() <= 240 &&
+        data.enableQris is bool &&
+        data.enableTelegram is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreProduct(data) {
+      return data.keys().hasAll([
+          'name', 'badge', 'platform', 'tag', 'status', 'soldText',
+          'imageUrl', 'apkUrl', 'notice', 'telegramUrl',
+          'durations', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'badge', 'platform', 'tag', 'status', 'soldText',
+          'imageUrl', 'apkUrl', 'notice', 'telegramUrl',
+          'durations', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+        data.badge is string && data.badge.size() <= 24 &&
+        data.platform is string && data.platform.size() <= 32 &&
+        data.tag is string && data.tag.size() <= 24 &&
+        data.status in ['online', 'maintenance', 'offline'] &&
+        data.soldText is string && data.soldText.size() <= 32 &&
+        data.imageUrl is string && data.imageUrl.size() <= 500 &&
+        data.apkUrl is string && data.apkUrl.size() <= 300 &&
+        data.notice is string && data.notice.size() <= 240 &&
+        data.telegramUrl is string && data.telegramUrl.size() <= 300 &&
+        data.durations is list && data.durations.size() >= 1 && data.durations.size() <= 15 &&
+        data.durations[0] is map &&
+        data.durations[0].keys().hasAll(['id', 'label', 'price', 'stockText', 'available']) &&
+        data.durations[0].keys().hasOnly(['id', 'label', 'price', 'stockText', 'available']) &&
+        data.durations[0].id is string && data.durations[0].id.size() >= 1 && data.durations[0].id.size() <= 40 &&
+        data.durations[0].label is string && data.durations[0].label.size() >= 1 && data.durations[0].label.size() <= 32 &&
+        data.durations[0].price is int && data.durations[0].price >= 0 && data.durations[0].price <= 100000000 &&
+        data.durations[0].stockText is string && data.durations[0].stockText.size() <= 32 &&
+        data.durations[0].available is bool &&
+        data.order is int && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreOrder(data) {
+      return data.keys().hasAll([
+          'invoiceId', 'productId', 'productName', 'durationLabel', 'unitPrice', 'qty', 'totalPrice',
+          'paymentMethod', 'buyerName', 'buyerContact', 'hwid', 'ownerUid', 'purchaseTimeText',
+          'status', 'adminNote', 'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceId', 'productId', 'productName', 'durationLabel', 'unitPrice', 'qty', 'totalPrice',
+          'paymentMethod', 'buyerName', 'buyerContact', 'hwid', 'ownerUid', 'purchaseTimeText',
+          'status', 'adminNote', 'ticketHash', 'generatedKey', 'generatedKeyExpiresAtMs', 'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 32 &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 60 &&
+        data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+        data.unitPrice is int && data.unitPrice >= 0 && data.unitPrice <= 100000000 &&
+        data.qty is int && data.qty >= 1 && data.qty <= 99 &&
+        data.totalPrice is int && data.totalPrice >= 0 && data.totalPrice <= 10000000000 &&
+        data.paymentMethod in ['qris', 'whatsapp', 'telegram'] &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+        data.buyerContact is string && data.buyerContact.size() <= 80 &&
+        data.hwid is string && data.hwid.size() >= 1 && data.hwid.size() <= 64 && data.hwid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.purchaseTimeText is string && data.purchaseTimeText.size() >= 1 && data.purchaseTimeText.size() <= 64 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.adminNote is string && data.adminNote.size() <= 240 &&
+        (!('ticketHash' in data) || isValidKeyHash(data.ticketHash)) &&
+        (!('generatedKey' in data) || (data.generatedKey is string && data.generatedKey.size() <= 80)) &&
+        (!('generatedKeyExpiresAtMs' in data) || data.generatedKeyExpiresAtMs == null || data.generatedKeyExpiresAtMs is int) &&
+        data.createdAtMs is int && data.createdAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderStatus(data) {
+      return data.keys().hasAll([
+          'orderId', 'invoiceId', 'productId', 'productName', 'durationLabel', 'unitPrice', 'qty', 'totalPrice',
+          'paymentMethod', 'hwid', 'ownerUid', 'purchaseTimeText',
+          'status', 'adminNote', 'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'invoiceId', 'productId', 'productName', 'durationLabel', 'unitPrice', 'qty', 'totalPrice',
+          'paymentMethod', 'hwid', 'ownerUid', 'purchaseTimeText',
+          'status', 'adminNote', 'generatedKey', 'generatedKeyExpiresAtMs', 'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 32 &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 60 &&
+        data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+        data.unitPrice is int && data.unitPrice >= 0 && data.unitPrice <= 100000000 &&
+        data.qty is int && data.qty >= 1 && data.qty <= 99 &&
+        data.totalPrice is int && data.totalPrice >= 0 && data.totalPrice <= 10000000000 &&
+        data.paymentMethod in ['qris', 'whatsapp', 'telegram'] &&
+        data.hwid is string && data.hwid.size() >= 1 && data.hwid.size() <= 64 && data.hwid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.purchaseTimeText is string && data.purchaseTimeText.size() >= 1 && data.purchaseTimeText.size() <= 64 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.adminNote is string && data.adminNote.size() <= 240 &&
+        (!('generatedKey' in data) || (data.generatedKey is string && data.generatedKey.size() <= 80)) &&
+        (!('generatedKeyExpiresAtMs' in data) || data.generatedKeyExpiresAtMs == null || data.generatedKeyExpiresAtMs is int) &&
+        data.createdAtMs is int && data.createdAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create: if isPasswordAdmin() && isValidId(adminId) && request.auth.uid == adminId && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && configId in ['public', 'hub', 'font', 'store'];
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && incoming().updatedAt == request.time && (
+        (configId == 'public' && isValidAppConfig(incoming())) ||
+        (configId == 'hub' && isValidHubConfig(incoming())) ||
+        (configId == 'font' && isValidFontConfig(incoming())) ||
+        (configId == 'store' && isValidStoreConfig(incoming()))
+      );
+      allow update: if isAdmin() && isValidId(configId) && incoming().updatedAt == request.time && (
+        (configId == 'public' && isValidAppConfig(incoming())) ||
+        (configId == 'hub' && isValidHubConfig(incoming())) ||
+        (configId == 'font' && isValidFontConfig(incoming())) ||
+        (configId == 'store' && isValidStoreConfig(incoming()))
+      );
+      allow delete: if isAdmin() && isValidId(configId) && configId == 'font';
+    }
+
+    match /licenses/{licenseId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidKeyHash(licenseId));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidKeyHash(licenseId) && isValidLicense(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidKeyHash(licenseId) && isValidLicense(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() || isValidUserClaimOrBind(incoming(), existing())
+      );
+      allow delete: if isAdmin() && isValidKeyHash(licenseId);
+    }
+
+    match /floatingMenuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isAdmin() && isValidId(itemId) && isValidFloatingMenuItem(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidFloatingMenuItem(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /floatingMenuTabs/{tabId} {
+      allow get: if isValidId(tabId);
+      allow list: if request.query.limit <= 50;
+      allow create: if isAdmin() && isValidId(tabId) && isValidFloatingMenuTab(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(tabId) && isValidFloatingMenuTab(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(tabId);
+    }
+
+    match /pricePlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if request.query.limit <= 30;
+      allow create: if isAdmin() && isValidId(planId) && isValidPricePlan(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(planId) && isValidPricePlan(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    match /storeProducts/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if request.query.limit <= 30;
+      allow create: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /storeOrders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && resource != null && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(orderId) && isValidStoreOrder(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().adminNote == '' &&
+        !('generatedKey' in incoming()) &&
+        !('generatedKeyExpiresAtMs' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidStoreOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /orderStatus/{ticketHash} {
+      allow get: if isAdmin() || (isSignedIn() && isValidKeyHash(ticketHash));
+      allow list: if false;
+      allow create: if isSignedIn() && isValidKeyHash(ticketHash) && isValidOrderStatus(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().adminNote == '' &&
+        !('generatedKey' in incoming()) &&
+        !('generatedKeyExpiresAtMs' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidKeyHash(ticketHash) && isValidOrderStatus(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidKeyHash(ticketHash);
+    }
+  }
+}
